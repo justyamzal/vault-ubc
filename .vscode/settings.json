@@ -1,0 +1,15 @@
+{
+    "sqltools.connections": [
+        {
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "db.oturhyrgrmvgylmoprgz.supabase.co",
+            "port": 5432,
+            "driver": "PostgreSQL",
+            "name": "Vault-UBC Supabase",
+            "database": "postgres",
+            "username": "postgres",
+            "password": " @vault-ubc123"
+        }
+    ]
+}
