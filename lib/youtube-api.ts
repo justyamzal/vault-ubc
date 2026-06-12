@@ -1,4 +1,5 @@
-export async function getYouTubeVideoDetails(videoId: string): Promise<{
+// (?) is optional, 
+export async function getYoutubeVideoDetails(videoId: string): Promise<{
     title: string;
     description?: string;
     thumbnail?: string;
@@ -6,14 +7,14 @@ export async function getYouTubeVideoDetails(videoId: string): Promise<{
     publishedAt?: string;
     success: boolean;
 } | null> {
+    // api key check for youtube key in .env
     const apiKey = process.env.YOUTUBE_API_KEY;
-
-    //if there is no APIkey, get the null so it can get the fallback for the image
+    // if there is no APIkey, get the null so it can get the fallback for the image
     if (!apiKey || apiKey.startsWith('your_api_key')){
         console.warn('[YouTube API] API key is not configured. use manual fallback')
         return null;
     }
-    
+    // url req for videoId and api key for YT  
     const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${videoId}&key=${apiKey}`
 
     try {
@@ -22,10 +23,10 @@ export async function getYouTubeVideoDetails(videoId: string): Promise<{
         if (!res.ok) {
             throw new Error(`YouTube API responded with status:$${res.status}`);
         }  
-
+        // chinging text into json
         const data = await res.json();
         const snippet = data.items?.[0]?.snippet;
-
+        // snippet, saving data into hierarchy structure
         if(!snippet) return null;
         return {
             title: snippet.title,
@@ -35,7 +36,6 @@ export async function getYouTubeVideoDetails(videoId: string): Promise<{
             publishedAt: snippet.publishedAt,
             success: true
         }
-
 
     } catch (error) {
         console.error('[YouTube API Error]', error);
