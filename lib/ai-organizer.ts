@@ -1,53 +1,79 @@
-import Groq from "groq-sdk";
+// lib/ai-organizer.ts
+import Groq from 'groq-sdk';
 
 const groq = new Groq({
-    apiKey: process.env.GROQ_API_KEY || '',
+  apiKey: process.env.GROQ_API_KEY || '',
 });
 
-export async function organizeBookmark(title: string, description: string | null) {
-    if (!title && !description) {
-        return {category: 'Uncategorized', tags: ['uncategorized']};
+export async function organizeBookmark(
+  title: string, 
+  description: string | null,
+  existingCollections: string[]
+) {
+  if (!title && !description) {
+    return { matchedCollection: 'Uncategorized', tags: ['general'] };
+  }
+
+  const collectionList = existingCollections.length > 0 
+    ? existingCollections.join(', ') 
+    : 'None';
+
+  try {
+    // ✅ PERHATIKAN: Nama variabel HARUS chatCompletion
+    const chatCompletion = await groq.chat.completions.create({
+      messages: [
+        {
+          role: "system",
+          content: `You are a strict data extraction assistant. 
+          
+          TASK 1: Categorize
+          Choose the BEST matching category from this EXACT list: [${collectionList}].
+          If NONE fit well, you MUST return "Uncategorized". Do NOT invent new names.
+          
+          TASK 2: Tagging (STRICT RULES)
+          Analyze the title and description. Generate tags based on the main topics.
+          - You MUST generate a MINIMUM of 1 tag and a MAXIMUM of 3 tags.
+          - Tags must be lowercase, concise (1-2 words max), and highly relevant.
+          
+          Return ONLY a valid JSON object with exactly this format:
+          {
+            "matchedCollection": "Name of chosen collection OR 'Uncategorized'",
+            "tags": ["tag1", "tag2"] 
+          }
+          Do NOT include markdown formatting.`
+        },
+        {
+          role: "user",
+          content: `Title: "${title}"\nDescription: "${description?.slice(0, 1000) || 'No description'}"`
+        }
+      ],
+      model: "llama-3.3-70b-versatile", // Model terbaru & tercepat
+      temperature: 0.2,
+      max_tokens: 150,
+    });
+
+    const rawResponse = chatCompletion.choices[0]?.message?.content || "{}";
+    const cleanJson = rawResponse.replace(/```json/g, '').replace(/```/g, '').trim();
+    const parsedData = JSON.parse(cleanJson);
+
+    let finalTags: string[] = ['general'];
+
+    if (Array.isArray(parsedData.tags) && parsedData.tags.length > 0) {
+      finalTags = parsedData.tags
+        .map((t: string) => t.toLowerCase().trim())
+        .filter((t: string) => t.length > 0)
+        .slice(0, 3); // 🛡️ Paksa maksimal 3 tags
+      
+      if (finalTags.length === 0) finalTags = ['general'];
     }
 
-    try {
-        const chatCompletion = await groq.chat.completions.create({
-        messages: [
-            {
-            role: "system",
-            // This is prompt strict, we ask AI to return the pure JSON 
-            content: `You are a helpful assistant that categorizes and tags web content. 
-            Analyze the title and description. 
-            Return ONLY a valid JSON object with exactly this format:
-            {
-                "category": "One broad category (e.g., Coding, Bussiness, Fashion, Learn, News, Finance, Entertainment, Politics)",
-                "tags": ["tag1", "tag2", "tag3"] 
-            }
-            Rules for tags: 3 to 5 specific, lowercase, single-word or two-word tags. 
-            Do NOT include markdown formatting like \`\`\`json. Just raw JSON.`
-            },
-            {
-            role: "user",
-            content: `Title: "${title}"\nDescription: "${description?.slice(0, 1000) || 'No description'}"`
-            }
-        ],
-        model: "llama3-8b-8192", // Model cepat dan gratis di Groq
-        temperature: 0.3, // Rendah agar hasil konsisten dan tidak halusinasi
-        max_tokens: 150,
-        });
+    return {
+      matchedCollection: parsedData.matchedCollection || 'Uncategorized',
+      tags: finalTags
+    };
 
-        const rawResponse = chatCompletion.choice[0]?.message?.content || '{}';
-        const cleanJson = rawResponse.replace(/```json/g,'').replace(/```/g,'').trim();
-        const parsedData = JSON.parse(cleanJson);
-
-        return {
-            category: parsedData.category || 'Uncategorized',
-            tags: Array.isArray(parsedData.tags) ? parsedData.tags : ['uncategorized']            
-        };
-
-
-    } catch (error) {
-        console.error('[Groq AI Organizer Error]:',error);
-        return {category: 'Uncategorized', tags: ['uncategorized']};
-    }
-    
+  } catch (error) {
+    console.error('[Groq AI Organizer Error]:', error);
+    return { matchedCollection: 'Uncategorized', tags: ['general'] };
+  }
 }
