@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '@/lib/supabase-admin';
+import { getCurrentUser } from '@/lib/auth'; 
 
 // ==========================================
 // GET: Ambil semua collections milik user
 // ==========================================
 export async function GET(req: NextRequest) {
   try {
+
+    const currentUser = await getCurrentUser(req);
+    
+    if (!currentUser) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get('userId');
 

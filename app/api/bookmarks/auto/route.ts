@@ -3,12 +3,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '@/lib/supabase-admin';
 import { organizeBookmark } from '@/lib/ai-organizer';
 import { fetchMetadata } from '@/lib/fetch-metadata';
+import { getCurrentUser } from '@/lib/auth';
 
 // ==========================================
 // 📖 GET: Ambil semua bookmarks milik user (dengan relasi Collection & Tags)
 // ==========================================
 export async function GET(req: NextRequest) {
   try {
+
+    // 1. Get current user dari token
+    const currentUser = await getCurrentUser(req);
+    
+    if (!currentUser) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get('userId');
     const collectionId = searchParams.get('collectionId'); // Opsional: filter by collection
